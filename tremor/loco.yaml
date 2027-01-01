@@ -1,0 +1,67 @@
+# yaml-language-server: $schema=https://loco.build/schemas/loco.v1.json
+version: 1
+partial: tremor
+
+# No service here has a Dockerfile. Railpack detects Node.js, Go and Python and builds the images.
+services:
+  # Public. Renders the pages on the server.
+  web:
+    context: web
+    port: 8080
+    domains: [tremor.onloco.app]
+    health: { path: /healthz }
+    env:
+      API_URL: ${{ api.PRIVATE_URL }}
+    regions:
+      us-ca-1: { cpu: 100m, memory: 192Mi, replicas: { min: 1, max: 3 }, autoscaling: { cpuTarget: 70 } }
+
+  # Answers from memory. Every replica reads the whole bucket.
+  api:
+    context: api
+    port: 8080
+    health: { path: /healthz }
+    env:
+      BUCKET_RESOURCE: archive
+      S3_ENDPOINT: ${{ archive.S3_ENDPOINT }}
+      S3_REGION: ${{ archive.S3_REGION }}
+      S3_BUCKET: ${{ archive.S3_BUCKET }}
+      S3_ACCESS_KEY_ID: ${{ archive.S3_ACCESS_KEY_ID }}
+      S3_SECRET_ACCESS_KEY: ${{ archive.S3_SECRET_ACCESS_KEY }}
+    regions:
+      us-ca-1: { cpu: 100m, memory: 96Mi, replicas: { min: 2, max: 2 } }
+
+jobs:
+  # Copies earthquakes into the bucket.
+  collect:
+    context: collector
+    args: ["opentelemetry-instrument python main.py"]
+    schedule: "*/5 * * * *"
+    timeout: 240
+    retries: 1
+    env:
+      BUCKET_RESOURCE: archive
+      S3_ENDPOINT: ${{ archive.S3_ENDPOINT }}
+      S3_REGION: ${{ archive.S3_REGION }}
+      S3_BUCKET: ${{ archive.S3_BUCKET }}
+      S3_ACCESS_KEY_ID: ${{ archive.S3_ACCESS_KEY_ID }}
+      S3_SECRET_ACCESS_KEY: ${{ archive.S3_SECRET_ACCESS_KEY }}
+    regions:
+      us-ca-1: { cpu: 100m, memory: 192Mi }
+
+  # Opens the site as a visitor would, and fails when it is down or its data is old.
+  probe:
+    context: collector
+    args: ["opentelemetry-instrument python probe.py"]
+    schedule: "3-59/5 * * * *"
+    timeout: 60
+    retries: 1
+    env:
+      WEB_URL: ${{ web.PRIVATE_URL }}
+    regions:
+      us-ca-1: { cpu: 100m, memory: 128Mi }
+
+buckets:
+  archive:
+    region: us-ca-1
+    expire:
+      - { folder: days/, days: 31 }

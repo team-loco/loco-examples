@@ -1,0 +1,184 @@
+# yaml-language-server: $schema=https://loco.build/schemas/loco.v1.json
+version: 1
+partial: waybill
+
+services:
+  # Public: pages and API.
+  web:
+    context: ts
+    args: [src/web.ts]
+    port: 8080
+    domains: [waybill.onloco.app]
+    health: { path: /healthz }
+    env:
+      BOOKINGS_URL: ${{ bookings.PRIVATE_URL }}
+      FLEET_URL: ${{ fleet.PRIVATE_URL }}
+      DOCUMENTS_URL: ${{ documents.PRIVATE_URL }}
+      MAIL_URL: ${{ mail.PRIVATE_URL }}
+    regions:
+      us-ca-1: { cpu: 100m, memory: 192Mi, replicas: { min: 1, max: 3 }, autoscaling: { cpuTarget: 70 } }
+
+  # Quotes, shipments and their history. Publishes an event for each status change.
+  bookings:
+    context: go
+    command: [/bookings]
+    port: 8080
+    health: { path: /healthz }
+    env:
+      DATABASE_URL: ${{ postgres.DATABASE_URL }}
+      NATS_URL: ${{ nats.NATS_URL }}
+      NATS_TOKEN: ${{ secrets.NATS_TOKEN }}
+      PRICING_URL: ${{ pricing.PRIVATE_URL }}
+      DOCUMENTS_URL: ${{ documents.PRIVATE_URL }}
+    regions:
+      us-ca-1: { cpu: 100m, memory: 64Mi, replicas: { min: 2, max: 2 } }
+
+  # Gives each booked shipment to a courier. Dispatch and fleet call each other.
+  dispatch:
+    context: go
+    command: [/dispatch]
+    port: 8080
+    health: { path: /healthz }
+    env:
+      NATS_URL: ${{ nats.NATS_URL }}
+      NATS_TOKEN: ${{ secrets.NATS_TOKEN }}
+      BOOKINGS_URL: ${{ bookings.PRIVATE_URL }}
+      FLEET_URL: ${{ fleet.PRIVATE_URL }}
+    regions:
+      us-ca-1: { cpu: 100m, memory: 64Mi, replicas: { min: 1, max: 1 } }
+
+  # Couriers: who is free (PostgreSQL) and where they are (Valkey).
+  fleet:
+    context: go
+    command: [/fleet]
+    port: 8080
+    health: { path: /healthz }
+    env:
+      DATABASE_URL: ${{ postgres.DATABASE_URL }}
+      VALKEY_URL: ${{ valkey.VALKEY_URL }}
+      DISPATCH_URL: ${{ dispatch.PRIVATE_URL }}
+    regions:
+      us-ca-1: { cpu: 100m, memory: 64Mi, replicas: { min: 1, max: 1 } }
+
+  # Works out what a delivery costs.
+  pricing:
+    context: python
+    args: [uvicorn, "pricing:app", --host, 0.0.0.0, --port, "8080", --no-access-log]
+    port: 8080
+    health: { path: /healthz }
+    env:
+      FLEET_URL: ${{ fleet.PRIVATE_URL }}
+    regions:
+      us-ca-1: { cpu: 100m, memory: 192Mi, replicas: { min: 1, max: 1 } }
+
+  # Prints labels and keeps files in the bucket. The only service with the bucket's keys.
+  documents:
+    context: python
+    args: [uvicorn, "documents:app", --host, 0.0.0.0, --port, "8080", --no-access-log]
+    port: 8080
+    health: { path: /healthz }
+    env:
+      BUCKET_RESOURCE: files
+      S3_ENDPOINT: ${{ files.S3_ENDPOINT }}
+      S3_REGION: ${{ files.S3_REGION }}
+      S3_BUCKET: ${{ files.S3_BUCKET }}
+      S3_ACCESS_KEY_ID: ${{ files.S3_ACCESS_KEY_ID }}
+      S3_SECRET_ACCESS_KEY: ${{ files.S3_SECRET_ACCESS_KEY }}
+    regions:
+      us-ca-1: { cpu: 100m, memory: 192Mi, replicas: { min: 1, max: 1 } }
+
+  # A worker: no port. Emails recipients about shipment events.
+  notifications:
+    context: ts
+    args: [src/notifications.ts]
+    env:
+      NATS_URL: ${{ nats.NATS_URL }}
+      NATS_TOKEN: ${{ secrets.NATS_TOKEN }}
+      VALKEY_URL: ${{ valkey.VALKEY_URL }}
+      MAIL_URL: ${{ mail.PRIVATE_URL }}
+    regions:
+      us-ca-1: { cpu: 100m, memory: 192Mi, replicas: { min: 1, max: 1 } }
+
+  # A worker that plays the customers and the couriers.
+  simulator:
+    context: ts
+    args: [src/simulator.ts]
+    env:
+      WEB_URL: ${{ web.PRIVATE_URL }}
+      BOOKINGS_URL: ${{ bookings.PRIVATE_URL }}
+      FLEET_URL: ${{ fleet.PRIVATE_URL }}
+    regions:
+      us-ca-1: { cpu: 100m, memory: 192Mi, replicas: { min: 1, max: 1 } }
+
+  # Catches the emails. Nothing leaves the environment.
+  mail:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    port: 8025
+    health: { path: /readyz }
+    env:
+      MP_MAX_MESSAGES: "500"
+      MP_DISABLE_VERSION_CHECK: "true"
+    regions:
+      us-ca-1: { cpu: 100m, memory: 64Mi, replicas: { min: 1, max: 1 } }
+
+  # The three stores keep their data in the container, so a restart empties them.
+  # Each declares its own address for the services that use it.
+  postgres:
+    context: postgres
+    port: 5432
+    # The write-ahead log must fit the container's small disk.
+    args: [postgres, -c, min_wal_size=8MB, -c, max_wal_size=24MB]
+    deploy: { restart: always }
+    env:
+      POSTGRES_USER: waybill
+      POSTGRES_DB: waybill
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      POSTGRES_INITDB_ARGS: --wal-segsize=1
+      PGDATA: /tmp/pgdata
+      DATABASE_URL: postgres://waybill:${{ secrets.POSTGRES_PASSWORD }}@${{ postgres.PRIVATE_HOST }}:5432/waybill
+    regions:
+      us-ca-1: { cpu: 100m, memory: 192Mi, replicas: { min: 1, max: 1 } }
+
+  valkey:
+    image: valkey/valkey:9.2.2-alpine@sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
+    port: 6379
+    command: [valkey-server]
+    args: [--save, "", --appendonly, "no", --maxmemory, 32mb, --requirepass, $(VALKEY_PASSWORD)]
+    deploy: { restart: always }
+    env:
+      VALKEY_PASSWORD: ${{ secrets.VALKEY_PASSWORD }}
+      VALKEY_URL: redis://:${{ secrets.VALKEY_PASSWORD }}@${{ valkey.PRIVATE_HOST }}:6379
+    regions:
+      us-ca-1: { cpu: 100m, memory: 64Mi, replicas: { min: 1, max: 1 } }
+
+  nats:
+    image: nats:2.15.4-alpine@sha256:fa092d225d8f01cf6a2e8dd0cb51f2dc9457a4cabc47996c18eb1c0bd79aa523
+    port: 4222
+    args: [--jetstream, --store_dir, /tmp/nats, --auth, $(NATS_TOKEN)]
+    deploy: { restart: always }
+    env:
+      NATS_TOKEN: ${{ secrets.NATS_TOKEN }}
+      NATS_URL: nats://${{ nats.PRIVATE_HOST }}:4222
+    regions:
+      us-ca-1: { cpu: 100m, memory: 64Mi, replicas: { min: 1, max: 1 } }
+
+jobs:
+  # Works out courier pay for the hours that ended.
+  settlement:
+    context: python
+    args: [python, settlement.py]
+    schedule: "5 * * * *"
+    timeout: 300
+    retries: 2
+    env:
+      DATABASE_URL: ${{ postgres.DATABASE_URL }}
+      DOCUMENTS_URL: ${{ documents.PRIVATE_URL }}
+    regions:
+      us-ca-1: { cpu: 100m, memory: 192Mi }
+
+buckets:
+  files:
+    region: us-ca-1
+    expire:
+      - { folder: labels/, days: 7 }
+      - { folder: statements/, days: 90 }
