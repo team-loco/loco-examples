@@ -13,8 +13,8 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 
-	"github.com/team-loco/examples/waybill/go/internal/bus"
-	"github.com/team-loco/examples/waybill/go/internal/waybill"
+	"github.com/team-loco/loco-examples/waybill/go/internal/bus"
+	"github.com/team-loco/loco-examples/waybill/go/internal/waybill"
 )
 
 const outboxPoll = 5 * time.Second

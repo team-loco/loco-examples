@@ -10,7 +10,7 @@ import (
 	"github.com/valkey-io/valkey-go"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/team-loco/examples/waybill/go/internal/service"
+	"github.com/team-loco/loco-examples/waybill/go/internal/service"
 )
 
 const (

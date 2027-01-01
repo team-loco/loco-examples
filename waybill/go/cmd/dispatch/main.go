@@ -7,10 +7,10 @@ import (
 	"net/http"
 	"sync"
 
-	"github.com/team-loco/examples/waybill/go/internal/bus"
-	"github.com/team-loco/examples/waybill/go/internal/rest"
-	"github.com/team-loco/examples/waybill/go/internal/service"
-	"github.com/team-loco/examples/waybill/go/internal/waybill"
+	"github.com/team-loco/loco-examples/waybill/go/internal/bus"
+	"github.com/team-loco/loco-examples/waybill/go/internal/rest"
+	"github.com/team-loco/loco-examples/waybill/go/internal/service"
+	"github.com/team-loco/loco-examples/waybill/go/internal/waybill"
 )
 
 func main() { service.Main(run) }

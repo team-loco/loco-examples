@@ -6,8 +6,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/team-loco/examples/waybill/go/internal/rest"
-	"github.com/team-loco/examples/waybill/go/internal/waybill"
+	"github.com/team-loco/loco-examples/waybill/go/internal/rest"
+	"github.com/team-loco/loco-examples/waybill/go/internal/waybill"
 )
 
 // newDispatcher talks to a fleet whose only free courier carries 6 kg, and to bookings with the given

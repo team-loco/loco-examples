@@ -16,8 +16,8 @@ import (
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/team-loco/examples/waybill/go/internal/service"
-	"github.com/team-loco/examples/waybill/go/internal/waybill"
+	"github.com/team-loco/loco-examples/waybill/go/internal/service"
+	"github.com/team-loco/loco-examples/waybill/go/internal/waybill"
 )
 
 // stream keeps an hour of events in the server's memory.
