@@ -1,6 +1,6 @@
 """Probe is a job. Each run opens the site as a visitor would and fails when the site or its data is stale.
 
-A failed run shows on the job in Loco, where an alert can watch for it.
+Loco sends the job.run.failed webhook for a failed run.
 """
 
 import logging

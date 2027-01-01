@@ -75,9 +75,11 @@ Waybill recovers from such a restart by itself:
 
 The health checks test only that a process answers. If they tested the database, Loco would restart healthy services whenever the database was down.
 
-## There is no sign-in
+## Limits
 
-Anyone with the address can open any parcel. The site limits bookings per minute and accepts only `@example.com` addresses. Put authentication in front of it before you build on it.
+Labels print names in Western European letters. Any other character becomes `?`.
+
+There is no sign-in. Anyone with the address can open any parcel. The site accepts 10 bookings a minute and only `@example.com` addresses, and `bookings` refuses new parcels while 40 wait for a courier. Put authentication in front of it before you build on it.
 
 ## Work on it
 

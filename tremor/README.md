@@ -14,7 +14,7 @@ flowchart LR
 | `archive` | bucket | The only store. Objects expire after 31 days |
 | `api` | Go | Two replicas that hold the whole archive in memory and check the bucket for changes every minute |
 | `web` | TypeScript | The public site. It renders pages and the map on the server and works without JavaScript |
-| `probe` | Python | A job that opens the site every 5 minutes and fails when it is down or its data is older than 20 minutes |
+| `probe` | Python | A job that opens the site every 5 minutes and fails when it is down or its data is older than 20 minutes. Loco can report a failed run with its `job.run.failed` [webhook](https://docs.loco.build/operations/webhooks/) |
 
 ## Why a bucket is enough
 
@@ -37,7 +37,7 @@ loco resource run collect --workspace tremor --wait
 
 The last command fills the bucket without waiting for the schedule. The map shows the data within a minute.
 
-There are no Dockerfiles. [Railpack](https://railpack.com) recognises each directory by its `package.json`, `go.mod` or `pyproject.toml`. The two jobs share one directory and differ in `args`, which replaces the start command.
+There are no Dockerfiles. [Railpack](https://railpack.com) recognises each directory by its `package.json`, `go.mod` or `pyproject.toml`. It takes the Node.js and Go versions from there and the Python version from `.python-version`. The two jobs share one directory and differ in `args`, which replaces the start command.
 
 ## Work on it
 

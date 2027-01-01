@@ -15,7 +15,7 @@ Complete applications that run on [Loco](https://github.com/team-loco/loco). Eac
 | Private service | `bookings`, `dispatch`, `fleet`, `pricing` and `documents` in Waybill, `api` in Tremor |
 | Worker, a service without a port | `notifications` and `simulator` in Waybill |
 | Several replicas | `bookings` in Waybill, `api` in Tremor |
-| Build from a Dockerfile | Waybill. One image serves several services, which differ in `command` or `args` |
+| Build from a Dockerfile | Waybill. Several services share a Dockerfile and differ in `command` or `args`. Loco builds an image for each |
 | Build with Railpack | Tremor |
 | Prebuilt public image | `mail`, `valkey` and `nats` in Waybill |
 | Scheduled job | `settlement` in Waybill, `collect` and `probe` in Tremor |
