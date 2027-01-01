@@ -95,3 +95,23 @@ jobs:
       - run: docker build "$DIRECTORY"
         env:
           DIRECTORY: ${{ matrix.directory }}
+
+  railpack:
+    strategy:
+      matrix:
+        directory: [tremor/api, tremor/collector, tremor/web]
+    runs-on: ubuntu-latest
+    env:
+      RAILPACK: ghcr.io/railwayapp/railpack-frontend:v0.46.2@sha256:89ecf01c32063c9b554e775e6dd47e35bc27f8645edb00350d6ed1caf0585a0a
+      DIRECTORY: ${{ matrix.directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Plan the build
+        run: |
+          mkdir "$RUNNER_TEMP/plan"
+          docker run --rm --user "$(id -u)" --env HOME=/tmp/home --tmpfs /tmp:exec,mode=1777 \
+            --volume "$PWD/$DIRECTORY:/source:ro" --volume "$RUNNER_TEMP/plan:/plan" \
+            --entrypoint /railpack "$RAILPACK" prepare /source --plan-out=/plan/railpack-plan.json
+      - run: docker buildx build --build-arg "BUILDKIT_SYNTAX=$RAILPACK" --file "$RUNNER_TEMP/plan/railpack-plan.json" "$DIRECTORY"
