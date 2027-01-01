@@ -10,8 +10,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/team-loco/examples/waybill/go/internal/rest"
-	"github.com/team-loco/examples/waybill/go/internal/waybill"
+	"github.com/team-loco/loco-examples/waybill/go/internal/rest"
+	"github.com/team-loco/loco-examples/waybill/go/internal/waybill"
 )
 
 // schema also seeds the roster, so a database that comes back empty has its couriers again. A courier

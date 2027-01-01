@@ -3,8 +3,8 @@ package main
 import (
 	"net/http"
 
-	"github.com/team-loco/examples/waybill/go/internal/rest"
-	"github.com/team-loco/examples/waybill/go/internal/waybill"
+	"github.com/team-loco/loco-examples/waybill/go/internal/rest"
+	"github.com/team-loco/loco-examples/waybill/go/internal/waybill"
 )
 
 // places are the addresses of Port Alder, a city that does not exist, 10 km on each side.

@@ -8,9 +8,9 @@ import (
 
 	"github.com/valkey-io/valkey-go"
 
-	"github.com/team-loco/examples/waybill/go/internal/postgres"
-	"github.com/team-loco/examples/waybill/go/internal/rest"
-	"github.com/team-loco/examples/waybill/go/internal/service"
+	"github.com/team-loco/loco-examples/waybill/go/internal/postgres"
+	"github.com/team-loco/loco-examples/waybill/go/internal/rest"
+	"github.com/team-loco/loco-examples/waybill/go/internal/service"
 )
 
 func main() { service.Main(run) }

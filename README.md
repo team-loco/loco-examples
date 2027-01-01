@@ -32,8 +32,8 @@ Loco does not store metrics that an application sends, so the examples send none
 
 ```sh
 loco login
-git clone https://github.com/team-loco/examples.git
-cd examples
+git clone https://github.com/team-loco/loco-examples.git
+cd loco-examples
 ```
 
 Two values in each `loco.yaml` belong to one installation: the region, `us-ca-1`, and the domain under `onloco.app`. `loco region list` prints your regions. Hostnames are shared by everyone on an installation, so pick one that is free. This sets both for Tremor:

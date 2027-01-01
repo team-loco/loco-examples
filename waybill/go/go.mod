@@ -1,4 +1,4 @@
-module github.com/team-loco/examples/waybill/go
+module github.com/team-loco/loco-examples/waybill/go
 
 go 1.27.5
 

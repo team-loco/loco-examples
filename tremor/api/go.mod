@@ -1,4 +1,4 @@
-module github.com/team-loco/examples/tremor/api
+module github.com/team-loco/loco-examples/tremor/api
 
 go 1.27.5
 
