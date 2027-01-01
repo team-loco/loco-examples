@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -28,7 +29,12 @@ var transitions = map[string]struct{ from, to waybill.Status }{
 const columns = `id, status, service, sender, recipient, recipient_email, pickup, dropoff,
 	weight_grams, distance_km, price_cents, courier_id, courier_name, booked_at`
 
-const listLimit = 50
+const (
+	listLimit = 50
+	// maxWaiting caps the booked shipments. Bookings made at the same moment can pass it by a few, so it
+	// stays below listLimit: dispatch then sees every shipment that waits.
+	maxWaiting = 40
+)
 
 type shipments struct {
 	db           *pgxpool.Pool
@@ -47,7 +53,7 @@ func (b bookRequest) validate() error {
 	for _, field := range []struct{ name, value string }{
 		{"sender", b.Sender}, {"recipient", b.Recipient}, {"recipientEmail", b.RecipientEmail},
 	} {
-		if strings.TrimSpace(field.value) == "" || len(field.value) > 80 {
+		if strings.TrimSpace(field.value) == "" || utf8.RuneCountInString(field.value) > 80 {
 			return rest.Errorf(http.StatusBadRequest, "%s must have 1 to 80 characters", field.name)
 		}
 	}
@@ -78,9 +84,11 @@ func (s *shipments) book(r *http.Request) (any, error) {
 				recipient_email, pickup, dropoff, weight_grams, distance_km, price_cents)
 			SELECT $1, $2, id, 'booked', service, $4, $5, $6, pickup, dropoff, weight_grams, distance_km, price_cents
 			FROM bookings.quotes WHERE id = $3 AND expires_at > now()
+				AND (SELECT count(*) FROM bookings.shipments WHERE status = 'booked') < $7
 			ON CONFLICT DO NOTHING
 			RETURNING `+columns,
-			"WB-"+rand.Text()[:10], key, request.QuoteID, request.Sender, request.Recipient, request.RecipientEmail)
+			"WB-"+rand.Text()[:10], key, request.QuoteID, request.Sender, request.Recipient, request.RecipientEmail,
+			maxWaiting)
 		if err != nil {
 			return err
 		}
@@ -100,7 +108,8 @@ func (s *shipments) book(r *http.Request) (any, error) {
 	return shipment, nil
 }
 
-// repeated answers a booking that inserted nothing: a repeated request, or a quote that cannot be used.
+// repeated answers a booking that inserted nothing: a repeated request, too many waiting shipments, or a
+// quote that cannot be used.
 func (s *shipments) repeated(ctx context.Context, key, quoteID string) (any, error) {
 	rows, err := s.db.Query(ctx, `SELECT `+columns+`
 		FROM bookings.shipments WHERE idempotency_key = $1 AND quote_id = $2`, key, quoteID)
@@ -109,6 +118,15 @@ func (s *shipments) repeated(ctx context.Context, key, quoteID string) (any, err
 	}
 	shipment, err := one(rows)
 	if errors.Is(err, pgx.ErrNoRows) {
+		var waiting int
+		err = s.db.QueryRow(ctx, `SELECT count(*) FROM bookings.shipments WHERE status = 'booked'`).Scan(&waiting)
+		if err != nil {
+			return nil, fmt.Errorf("count waiting shipments: %w", err)
+		}
+		if waiting >= maxWaiting {
+			return nil, rest.Errorf(http.StatusTooManyRequests,
+				"%d parcels are waiting for a courier, book again in a few minutes", waiting)
+		}
 		return nil, rest.Errorf(http.StatusConflict, "the quote has expired or is already booked, get a new one")
 	}
 	if err != nil {

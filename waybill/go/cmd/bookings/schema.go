@@ -55,7 +55,7 @@ CREATE INDEX IF NOT EXISTS events_by_shipment ON bookings.events (shipment_id, i
 CREATE INDEX IF NOT EXISTS events_unpublished ON bookings.events (id) WHERE published_at IS NULL;
 `
 
-// removeOld keeps two days of shipments. The container's disk is small and nothing else empties it.
+// removeOld keeps one day of shipments. The container's disk is small and nothing else empties it.
 func removeOld(ctx context.Context, db *pgxpool.Pool) {
 	for {
 		select {
@@ -64,7 +64,7 @@ func removeOld(ctx context.Context, db *pgxpool.Pool) {
 		case <-time.After(time.Hour):
 		}
 		for _, statement := range []string{
-			"DELETE FROM bookings.shipments WHERE booked_at < now() - interval '2 days'",
+			"DELETE FROM bookings.shipments WHERE booked_at < now() - interval '1 day'",
 			"DELETE FROM bookings.quotes WHERE expires_at < now() - interval '1 hour'",
 		} {
 			if _, err := db.Exec(ctx, statement); err != nil && ctx.Err() == nil {

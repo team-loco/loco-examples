@@ -156,3 +156,47 @@ func TestShipmentMovesThroughItsStatuses(t *testing.T) {
 		t.Errorf("events: got %q, want %q", got, want)
 	}
 }
+
+func TestBookingsStopWhileTooManyWait(t *testing.T) {
+	db := openDB(t)
+	s := newShipments(db)
+	if _, err := db.Exec(t.Context(), "TRUNCATE bookings.shipments CASCADE"); err != nil {
+		t.Fatal(err)
+	}
+	var last waybill.Shipment
+	var lastQuote string
+	for range maxWaiting {
+		var err error
+		lastQuote = newQuote(t, db, "10 minutes")
+		if last, err = book(t, s, lastQuote, lastQuote); err != nil {
+			t.Fatal(err)
+		}
+	}
+	quoteID := newQuote(t, db, "10 minutes")
+	if _, err := book(t, s, quoteID, quoteID); !rest.Is(err, http.StatusTooManyRequests) {
+		t.Fatalf("booking past the cap: got %v, want too many requests", err)
+	}
+	if repeated, err := book(t, s, lastQuote, lastQuote); err != nil || repeated.ID != last.ID {
+		t.Errorf("repeating a booking at the cap: got %s, %v, want %s", repeated.ID, err, last.ID)
+	}
+	if _, err := move(t, s, last.ID, "cancel", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := book(t, s, quoteID, quoteID); err != nil {
+		t.Errorf("booking the same quote once there is room: %v", err)
+	}
+}
+
+func TestNameLimitCountsCharacters(t *testing.T) {
+	request := bookRequest{
+		QuoteID: "0198c0de-0000-7000-8000-000000000000", Sender: strings.Repeat("雪", 80),
+		Recipient: "Lin", RecipientEmail: "lin@example.com",
+	}
+	if err := request.validate(); err != nil {
+		t.Errorf("80 characters: %v", err)
+	}
+	request.Sender += "雪"
+	if err := request.validate(); !rest.Is(err, http.StatusBadRequest) {
+		t.Errorf("81 characters: got %v, want a bad request", err)
+	}
+}

@@ -19,7 +19,7 @@ const mail = env("MAIL_URL");
 // Anyone can reach this service, and nobody signs in. The budgets keep a visitor from filling the
 // database.
 const quoteBudget = new Budget(120);
-const bookingBudget = new Budget(30);
+const bookingBudget = new Budget(10);
 
 const app = new Hono();
 
