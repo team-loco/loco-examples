@@ -11,7 +11,6 @@ from typing import Annotated
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import ClientError
 from fastapi import Body, FastAPI, Path
 from opentelemetry import trace
 from pydantic import BaseModel
@@ -76,13 +75,8 @@ def bucket_call(name: str) -> Iterator[None]:
 
 
 def exists(key: str) -> bool:
-    try:
-        s3.head_object(Bucket=BUCKET, Key=key)
-    except ClientError as error:
-        if error.response["ResponseMetadata"]["HTTPStatusCode"] == 404:
-            return False
-        raise
-    return True
+    # A HEAD request for a missing object answers 404, which marks the whole trace as failed.
+    return s3.list_objects_v2(Bucket=BUCKET, Prefix=key, MaxKeys=1)["KeyCount"] > 0
 
 
 def store_once(key: str, content_type: str, body: bytes) -> bool:
