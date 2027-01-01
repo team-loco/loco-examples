@@ -6,7 +6,6 @@ Documents keeps the first statement of an hour, which makes a repeated run harml
 
 import csv
 import io
-import logging
 import os
 from datetime import UTC, datetime, timedelta
 
@@ -14,8 +13,9 @@ import httpx
 import psycopg
 from opentelemetry import trace
 
-log = logging.getLogger("settlement")
-log.setLevel(logging.INFO)
+import jsonlog
+
+log = jsonlog.logger("settlement")
 
 HOURS = 6
 COURIER_SHARE_PERCENT = 70

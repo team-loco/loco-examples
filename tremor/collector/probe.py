@@ -3,15 +3,15 @@
 Loco sends the job.run.failed webhook for a failed run.
 """
 
-import logging
 import os
 from datetime import UTC, datetime, timedelta
 
 import httpx
 from opentelemetry import trace
 
-log = logging.getLogger("probe")
-log.setLevel(logging.INFO)
+import jsonlog
+
+log = jsonlog.logger("probe")
 
 # The collector runs every 5 minutes. Three missed runs are a problem.
 MAX_AGE = timedelta(minutes=20)

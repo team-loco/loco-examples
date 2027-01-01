@@ -9,7 +9,6 @@ dependencies = [
     "opentelemetry-exporter-otlp-proto-http==1.46.2",
     "opentelemetry-instrumentation-botocore==0.67b2",
     "opentelemetry-instrumentation-httpx==0.67b2",
-    "opentelemetry-instrumentation-logging==0.67b2",
 ]
 
 [dependency-groups]

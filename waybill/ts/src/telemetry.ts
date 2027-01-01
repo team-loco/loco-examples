@@ -2,9 +2,8 @@
 import {
   type Attributes,
   context,
-  logs,
+  isSpanContextValid,
   propagation,
-  SeverityNumber,
   SpanKind,
   SpanStatusCode,
   trace,
@@ -17,18 +16,11 @@ import { startNodeSdk } from "@opentelemetry/sdk-node";
 const sdk = startNodeSdk({ instrumentations: [new UndiciInstrumentation()] });
 
 const tracer = trace.getTracer("waybill");
-const logger = logs.getLogger("waybill");
-
-const severities = { info: SeverityNumber.INFO, warn: SeverityNumber.WARN, error: SeverityNumber.ERROR };
-
-export function log(level: keyof typeof severities, message: string, fields: Record<string, string | number> = {}) {
-  console.log(JSON.stringify({ time: new Date().toISOString(), level, msg: message, ...fields }));
-  logger.emit({
-    severityNumber: severities[level],
-    severityText: level.toUpperCase(),
-    body: message,
-    attributes: fields,
-  });
+/** Prints one JSON line. Loco links it to its trace by trace_id and span_id. */
+export function log(level: "info" | "warn" | "error", message: string, fields: Record<string, string | number> = {}) {
+  const span = trace.getActiveSpan()?.spanContext();
+  const ids = span && isSpanContextValid(span) && { trace_id: span.traceId, span_id: span.spanId };
+  console.log(JSON.stringify({ time: new Date().toISOString(), level, message, ...fields, ...ids }));
 }
 
 export const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -76,7 +68,7 @@ export function onStop(stop: () => Promise<unknown>) {
       await stop();
       await sdk.shutdown();
     } catch (error) {
-      console.error(JSON.stringify({ level: "error", msg: "shutdown failed", error: reason(error) }));
+      console.error(JSON.stringify({ level: "error", message: "shutdown failed", error: reason(error) }));
       process.exitCode = 1;
     }
     process.exit();

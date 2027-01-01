@@ -22,7 +22,7 @@ Complete applications that run on [Loco](https://github.com/team-loco/loco). Eac
 | Bucket with expiry rules | `files` in Waybill, `archive` in Tremor |
 | Secrets | The three passwords in Waybill |
 | References, such as `${{ api.PRIVATE_URL }}` | Every address in both files |
-| Traces and logs with OpenTelemetry | Every service and job we wrote |
+| Traces with OpenTelemetry, and JSON log lines that carry the trace | Every service and job we wrote |
 
 Loco does not store metrics that an application sends, so the examples send none. Loco measures CPU, memory and requests itself.
 

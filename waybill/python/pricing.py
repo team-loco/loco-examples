@@ -1,6 +1,5 @@
 """Pricing turns a pickup, a dropoff, a weight and a service level into a price."""
 
-import logging
 import math
 import os
 import time
@@ -10,8 +9,9 @@ import httpx
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
-log = logging.getLogger("pricing")
-log.setLevel(logging.INFO)
+import jsonlog
+
+log = jsonlog.logger("pricing")
 
 FLEET_URL = os.environ["FLEET_URL"]
 

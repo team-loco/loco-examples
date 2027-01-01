@@ -4,7 +4,6 @@ It is the only service with the bucket's keys. Everyone else gets a link that ex
 """
 
 import io
-import logging
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -21,8 +20,9 @@ from reportlab.lib.pagesizes import A6
 from reportlab.lib.units import mm
 from reportlab.pdfgen.canvas import Canvas
 
-log = logging.getLogger("documents")
-log.setLevel(logging.INFO)
+import jsonlog
+
+log = jsonlog.logger("documents")
 tracer = trace.get_tracer("waybill")
 
 BUCKET = os.environ["S3_BUCKET"]

@@ -10,5 +10,5 @@ RUN uv sync --locked --no-dev --no-cache --compile-bytecode
 COPY *.py ./
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 OTEL_PYTHON_FASTAPI_EXCLUDED_URLS="/healthz$"
 USER 10001
-# The SDK reads the OTEL_* variables Loco sets and instruments FastAPI, httpx, psycopg, boto3 and logging.
+# The SDK reads the OTEL_* variables Loco sets and instruments FastAPI, httpx, psycopg and boto3.
 ENTRYPOINT ["opentelemetry-instrument"]

@@ -12,14 +12,12 @@ import (
 	"syscall"
 	"time"
 
-	"go.opentelemetry.io/contrib/bridges/otelslog"
 	"go.opentelemetry.io/contrib/exporters/autoexport"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/propagation"
-	"go.opentelemetry.io/otel/sdk/log"
 	"go.opentelemetry.io/otel/sdk/trace"
 	oteltrace "go.opentelemetry.io/otel/trace"
 )
@@ -51,24 +49,26 @@ func runWithTelemetry(ctx context.Context, run func(ctx context.Context) error) 
 	if err != nil {
 		return fmt.Errorf("create span exporter: %w", err)
 	}
-	records, err := autoexport.NewLogExporter(ctx)
-	if err != nil {
-		return fmt.Errorf("create log exporter: %w", err)
-	}
 	tracer := trace.NewTracerProvider(trace.WithBatcher(spans))
-	logger := log.NewLoggerProvider(log.WithProcessor(log.NewBatchProcessor(records)))
 	otel.SetTracerProvider(tracer)
 	otel.SetTextMapPropagator(propagation.TraceContext{})
-	slog.SetDefault(slog.New(slog.NewMultiHandler(
-		slog.NewJSONHandler(os.Stdout, nil),
-		otelslog.NewHandler("waybill", otelslog.WithLoggerProvider(logger)),
-	)))
+	slog.SetDefault(slog.New(traceHandler{slog.NewJSONHandler(os.Stdout, nil)}))
 
 	err = run(ctx)
 
 	flush, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	return errors.Join(err, tracer.Shutdown(flush), logger.Shutdown(flush))
+	return errors.Join(err, tracer.Shutdown(flush))
+}
+
+// traceHandler adds the IDs of the active span, by which Loco links a log line to its trace.
+type traceHandler struct{ slog.Handler }
+
+func (h traceHandler) Handle(ctx context.Context, record slog.Record) error {
+	if span := oteltrace.SpanContextFromContext(ctx); span.IsValid() {
+		record.AddAttrs(slog.String("trace_id", span.TraceID().String()), slog.String("span_id", span.SpanID().String()))
+	}
+	return h.Handler.Handle(ctx, record)
 }
 
 // Serve answers requests on addr until ctx ends, then lets the open requests finish.

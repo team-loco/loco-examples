@@ -6,7 +6,6 @@ bucket, and a run that fails halfway is finished by the next one.
 """
 
 import json
-import logging
 import os
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -16,8 +15,9 @@ import httpx
 from botocore.config import Config
 from opentelemetry import trace
 
-log = logging.getLogger("collect")
-log.setLevel(logging.INFO)
+import jsonlog
+
+log = jsonlog.logger("collect")
 tracer = trace.get_tracer("tremor")
 
 FEED = "https://earthquake.usgs.gov/fdsnws/event/1/query"
